@@ -1,0 +1,25 @@
+{
+    "firestore": {
+        "rules": "firestore.rules",
+        "indexes": "firestore.indexes.json"
+    },
+    "flutter": {
+        "platforms": {
+            "android": {
+                "default": {
+                    "projectId": "wargency-b7c56",
+                    "appId": "1:639259225261:android:c7f410a6d3beb2a8116a24",
+                    "fileOutput": "android/app/google-services.json"
+                }
+            },
+            "dart": {
+                "lib/firebase_options.dart": {
+                    "projectId": "wargency-b7c56",
+                    "configurations": {
+                        "android": "1:639259225261:android:c7f410a6d3beb2a8116a24"
+                    }
+                }
+            }
+        }
+    }
+}

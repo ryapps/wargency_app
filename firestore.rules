@@ -1,0 +1,86 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    
+    // Users collection - allow creating own user doc during signup
+    match /users/{uid} {
+      // Read: user can read own data, admins can read all
+      allow read: if request.auth.uid == uid || 
+                     request.auth.token.role == 'Admin';
+      
+      // Create: allow creating new user doc during registration
+      // Allow role field ONLY during creation (signup)
+      allow create: if request.auth.uid == uid &&
+                       request.resource.data.uid == uid;
+      
+      // Update: user can update own data (except role field)
+      allow update: if request.auth.uid == uid &&
+                       !('role' in request.resource.data.keys());
+      
+      // Delete: prevent user deletion
+      allow delete: if false;
+    }
+    
+    // Reports collection - public read, authenticated write
+    match /reports/{reportId} {
+      // Read: all authenticated users can read reports
+      allow read: if request.auth != null;
+      
+      // Create: authenticated users can create reports with their own creatorId
+      allow create: if request.auth != null &&
+                       request.resource.data.creatorId == request.auth.uid &&
+                       request.resource.data.status == 'Pending';
+      
+      // Update: creator can edit Pending reports, Officers can update verified reports
+      allow update: if (request.auth.uid == resource.data.creatorId &&
+                        resource.data.status == 'Pending') ||
+                       (request.auth.token.role == 'Officer' &&
+                        resource.data.status in ['Pending', 'Verified', 'In Progress']);
+      
+      // Delete: creator can delete Pending reports only
+      allow delete: if request.auth.uid == resource.data.creatorId &&
+                       resource.data.status == 'Pending';
+    }
+    
+    // Categories - read all (public for app initialization), admin write only
+    match /categories/{catId} {
+      // Read: public read for app initialization
+      allow read: if true;
+      
+      // Write: admin only
+      allow create: if request.auth.token.role == 'Admin';
+      allow update: if request.auth.token.role == 'Admin';
+      allow delete: if request.auth.token.role == 'Admin';
+    }
+    
+    // Notifications - user can read own notifications
+    match /notifications/{notifId} {
+      // Read: user can read their own notifications
+      allow read: if request.auth != null &&
+                     request.auth.uid == resource.data.recipientId;
+      
+      // Create: service/backend function creates notifications
+      allow create: if request.auth.token.role == 'Admin' ||
+                       request.auth == null;  // Allow from cloud functions (null context)
+      
+      // Update: user can mark as read
+      allow update: if request.auth != null &&
+                       request.auth.uid == resource.data.recipientId;
+    }
+    
+    // Audit logs - admin read, anyone can create (for logging)
+    match /audit_logs/{logId} {
+      // Read: admin only
+      allow read: if request.auth.token.role == 'Admin';
+      
+      // Create: any authenticated user can create logs
+      allow create: if request.auth != null;
+    }
+    
+    // Offline queue collection (if using client-side offline tracking)
+    match /offline_queue/{userId} {
+      allow read, write: if request.auth.uid == userId;
+    }
+  }
+}
